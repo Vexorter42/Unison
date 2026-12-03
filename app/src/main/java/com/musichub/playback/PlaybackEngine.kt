@@ -206,7 +206,9 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
     private var radioStation: String? = null
     private var radioTitle: String? = null
     private var waveBatchId: String? = null
-    private var waveLoading = false
+    private var waveLoadingToken: Long? = null
+    private var waveWaiting = false
+    private val waveBatches = mutableMapOf<String, String?>()
     private var waveCounter = 0
     private val recentKeys = ArrayDeque<String>()
 
@@ -219,6 +221,7 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
     private var curFromWave = false
     /** Станция Яндекса, на которой начался текущий трек (для отзывов «дослушал / пропустил»). */
     private var curStation: String? = null
+    private var curBatchId: String? = null
     private var lastStatsFlush = 0L
     private var consecutiveErrors = 0
     private var queueCache: List<Track> = emptyList()
@@ -248,6 +251,7 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
             if (!restoringPlayback) finishCurrent()
             mediaItem?.track?.let { track -> lastPlayback.edit().putString("track", track.toJson()).apply() }
             if (!restoringPlayback) {
+                waveWaiting = false
                 beginCurrent(mediaItem?.track)
                 maybeRefillWave()
             }
@@ -281,12 +285,17 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) {
                 finishCurrent()
+                if (waveMode && player.playWhenReady) {
+                    waveWaiting = true
+                    maybeRefillWave()
+                }
                 maybeAutoContinue()
             }
             publish()
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) waveWaiting = false
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleepEndOfTrack) {
                 sleepEndOfTrack = false
                 player.pauseAtEndOfMediaItems = false
@@ -389,6 +398,8 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
         if (tracks.isEmpty()) return
         radioSession.next()
         waveMode = false
+        waveWaiting = false
+        waveBatches.clear()
         radioProvider = null
         waveSource = null
         radioStation = null
@@ -428,6 +439,12 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
             return
         }
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        if (player.playbackState == Player.STATE_ENDED && waveMode && !player.hasNextMediaItem()) {
+            player.playWhenReady = true
+            waveWaiting = true
+            maybeRefillWave()
+            return
+        }
         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
         player.play()
     }
@@ -530,6 +547,7 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
                     return@launch
                 }
                 beginRadio(WaveSource.YANDEX, station, title, batch.batchId, personalWave, token)
+                batch.tracks.forEach { waveBatches[it.key] = batch.batchId }
                 launch { graph.yandex.waveFeedback("radioStarted", batch.batchId, station = station) }
                 val tracks = listOfNotNull(seed) + batch.tracks.filter { it.key != seed?.key }
                 setRadioQueue(tracks)
@@ -595,6 +613,8 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
         radioStation = station
         radioTitle = title
         waveBatchId = batchId
+        waveBatches.clear()
+        waveWaiting = false
         waveCounter = 0
     }
 
@@ -616,35 +636,50 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
     }
 
     private fun maybeRefillWave() {
-        if (!waveMode || waveLoading || player.mediaItemCount - player.currentMediaItemIndex > 3) return
-        waveLoading = true
+        if (!waveMode || player.mediaItemCount - player.currentMediaItemIndex > 3) return
         val token = radioSession.current()
+        if (waveLoadingToken == token) return
+        waveLoadingToken = token
+        val provider = radioProvider
+        val station = radioStation
+        val initialCursor = when (provider) {
+            WaveSource.YANDEX -> queueCache.lastOrNull { it.source == Source.YANDEX }?.yandexId
+            WaveSource.YOUTUBE -> queueCache.lastOrNull { it.source == Source.YOUTUBE }?.sourceId
+            else -> null
+        }
         scope.launch {
             try {
-                val fresh = when (radioProvider) {
-                    WaveSource.YANDEX -> {
-                        val station = radioStation ?: return@launch
-                        val lastYandex = queueCache.lastOrNull { it.source == Source.YANDEX }
-                        val batch = graph.yandex.stationTracks(station, lastYandex?.yandexId)
-                        waveBatchId = batch.batchId ?: waveBatchId
-                        batch.tracks
-                    }
-                    WaveSource.YOUTUBE -> {
-                        val last = queueCache.lastOrNull { it.source == Source.YOUTUBE } ?: return@launch
-                        graph.youtube.related(last.sourceId).take(10)
-                    }
-                    WaveSource.VK -> graph.vk.recommendations()
-                    null -> return@launch
-                }
+                val batch = fetchRadioCandidates(initialCursor,
+                    queued = { queueCache.drop(player.currentMediaItemIndex.coerceAtLeast(0)).map { it.key } },
+                    recent = { recentKeys }, isCurrent = { waveMode && radioSession.isCurrent(token) },
+                    fetch = { cursor -> when (provider) {
+                        WaveSource.YANDEX -> station?.let { graph.yandex.stationTracks(it, cursor) }
+                            ?.let { RadioBatch(it.tracks, it.batchId) } ?: RadioBatch(emptyList())
+                        WaveSource.YOUTUBE -> RadioBatch(cursor?.let { graph.youtube.related(it).take(10) }.orEmpty())
+                        WaveSource.VK -> RadioBatch(graph.vk.recommendations())
+                        null -> RadioBatch(emptyList())
+                    } })
                 if (!waveMode || !radioSession.isCurrent(token)) return@launch
-                val add = uniqueRadioTracks(fresh, queueKeys(), recentKeys)
-                if (add.isEmpty()) { _messages.emit("Радио: сервис не дал новых треков"); return@launch }
+                val add = batch.tracks
+                if (add.isEmpty()) { waveWaiting = false; _messages.emit("Радио: не удалось получить новые треки. Нажмите воспроизведение, чтобы повторить."); return@launch }
+                if (provider == WaveSource.YANDEX) {
+                    waveBatchId = batch.batchId ?: waveBatchId
+                    add.forEach { waveBatches[it.key] = batch.batchId ?: waveBatchId }
+                }
+                val oldIndex = player.currentMediaItemIndex
+                val resume = waveWaiting && player.playbackState == Player.STATE_ENDED && player.playWhenReady
                 player.addMediaItems(add.map(::toMediaItem))
+                if (resume && waveWaiting && player.playWhenReady && player.currentMediaItemIndex == oldIndex) {
+                    waveWaiting = false
+                    player.seekTo(oldIndex + 1, 0)
+                    player.prepare()
+                    player.play()
+                }
                 if (waveSource == WaveSource.YANDEX && radioStation == YandexApi.WAVE) scheduleMix(add, token)
             } catch (e: Exception) {
-                if (radioSession.isCurrent(token)) _messages.emit("Радио: ${e.message}")
+                if (radioSession.isCurrent(token)) { waveWaiting = false; _messages.emit("Радио: ${e.message}. Нажмите воспроизведение, чтобы повторить.") }
             } finally {
-                waveLoading = false
+                if (waveLoadingToken == token) waveLoadingToken = null
             }
         }
     }
@@ -880,6 +915,7 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
         curFromWave = waveMode
         curStation = radioStation
         if (t == null) return
+        curBatchId = waveBatches[t.key] ?: waveBatchId
         recentKeys.addLast(t.key)
         if (recentKeys.size > 200) recentKeys.removeFirst()
         // Заранее ищем ссылку на поток следующего трека — переключение будет мгновенным
@@ -891,7 +927,8 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
         }
         val station = curStation
         if (curFromWave && station != null && t.source == Source.YANDEX) {
-            scope.launch { graph.yandex.waveFeedback("trackStarted", waveBatchId, t.sourceId, station = station) }
+            val batch = curBatchId
+            scope.launch { graph.yandex.waveFeedback("trackStarted", batch, t.sourceId, station = station) }
         }
     }
 
@@ -931,7 +968,8 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
         val station = curStation
         if (curFromWave && station != null && t.source == Source.YANDEX) {
             val type = if (skipped) "skip" else "trackFinished"
-            scope.launch { graph.yandex.waveFeedback(type, waveBatchId, t.sourceId, played / 1000.0, station) }
+            val batch = curBatchId
+            scope.launch { graph.yandex.waveFeedback(type, batch, t.sourceId, played / 1000.0, station) }
         }
     }
 
