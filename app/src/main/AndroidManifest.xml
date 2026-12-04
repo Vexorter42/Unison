@@ -49,6 +49,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".vk.VkBrowserActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".playback.DownloadService"
             android:exported="false"

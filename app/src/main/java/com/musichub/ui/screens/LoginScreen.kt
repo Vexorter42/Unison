@@ -6,6 +6,9 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -34,11 +37,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +57,7 @@ import androidx.webkit.WebViewFeature
 import com.musichub.App
 import com.musichub.data.YtMusicSession
 import com.musichub.vk.VkApi
+import com.musichub.vk.VkBrowserActivity
 import com.musichub.yandex.YandexApi
 import com.musichub.youtube.YtMusicApi
 import kotlinx.coroutines.launch
@@ -72,6 +78,7 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
     var manual by remember { mutableStateOf("") }
     var pageProgress by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
+    var vkAutoOpened by rememberSaveable { mutableStateOf(false) }
 
     fun finish(token: String) {
         if (busy || token.isBlank()) return
@@ -96,6 +103,17 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
                 status = "Не получилось: ${e.message}"
                 busy = false
             }
+        }
+    }
+
+    val vkLoginLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) result.data?.getStringExtra(VkBrowserActivity.EXTRA_TOKEN)?.let(::finish)
+    }
+    fun openVkLogin() = vkLoginLauncher.launch(Intent(context, VkBrowserActivity::class.java))
+    LaunchedEffect(isVk) {
+        if (isVk && !vkAutoOpened) {
+            vkAutoOpened = true
+            openVkLogin()
         }
     }
 
@@ -128,6 +146,12 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
         if (pageProgress in 1..99) {
             LinearProgressIndicator(progress = { pageProgress / 100f }, modifier = Modifier.fillMaxWidth())
         }
+        if (isVk) {
+            Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
+                Button(onClick = { openVkLogin() }, enabled = !busy) { Text("Открыть вход ВКонтакте") }
+                Text("Страница входа откроется в отдельном окне.", style = MaterialTheme.typography.bodySmall)
+            }
+        } else {
         AndroidView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             factory = { ctx ->
@@ -190,6 +214,7 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
                 }
             },
         )
+        }
         Text(
             if (isYt) {
                 "Если Google пишет, что браузер или приложение небезопасны: войдите в music.youtube.com на компьютере, " +
