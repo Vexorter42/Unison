@@ -29,9 +29,7 @@ import androidx.webkit.WebViewFeature
 /** Native view hierarchy: Android 17 can draw a black WebView when hosted by Compose. */
 class VkBrowserActivity : ComponentActivity() {
     companion object {
-        const val EXTRA_MUSIC = "music"
         const val EXTRA_TOKEN = "token"
-        private const val MUSIC_URL = "https://vk.com/audio"
     }
 
     private var webView: WebView? = null
@@ -40,8 +38,7 @@ class VkBrowserActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val music = intent.getBooleanExtra(EXTRA_MUSIC, false)
-        val startUrl = if (music) MUSIC_URL else VkApi.OAUTH_URL
+        val startUrl = VkApi.OAUTH_URL
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -51,7 +48,7 @@ class VkBrowserActivity : ComponentActivity() {
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val back = Button(this).apply { text = "Назад"; setOnClickListener { goBack() } }
         val title = TextView(this).apply {
-            text = if (music) "ВК Музыка · тест" else "Вход во ВКонтакте"
+            text = "Вход во ВКонтакте"
             textSize = 17f
             setPadding(12, 0, 8, 0)
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -83,10 +80,7 @@ class VkBrowserActivity : ComponentActivity() {
             settings.setSupportZoom(true)
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
-            settings.userAgentString = if (music) {
-                val chrome = Regex("Chrome/([0-9.]+)").find(settings.userAgentString)?.groupValues?.get(1) ?: "120.0.0.0"
-                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chrome Safari/537.36"
-            } else settings.userAgentString.replace("; wv", "").replace(Regex("""Version/\S+\s"""), "")
+            settings.userAgentString = settings.userAgentString.replace("; wv", "").replace(Regex("""Version/\S+\s"""), "")
             if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
                 WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet())
             }
@@ -98,11 +92,11 @@ class VkBrowserActivity : ComponentActivity() {
             }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    if (!music && completeIfCallback(request.url.toString())) return true
+                    if (completeIfCallback(request.url.toString())) return true
                     return request.url.scheme != "https"
                 }
                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                    if (!music) completeIfCallback(url)
+                    completeIfCallback(url)
                 }
                 override fun onPageFinished(view: WebView, url: String) { CookieManager.getInstance().flush() }
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
