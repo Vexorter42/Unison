@@ -104,6 +104,7 @@ import com.musichub.links.Links
 import com.musichub.lyrics.Lyrics
 import com.musichub.ui.Cover
 import com.musichub.ui.ArtistSearchDialog
+import com.musichub.search.SearchRequest
 import com.musichub.search.artistChoices
 import com.musichub.ui.CoverBackdrop
 import com.musichub.ui.shareTrack
@@ -255,8 +256,7 @@ fun PlayerScreen(onBack: () -> Unit) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            // Тап по названию — похожие треки
-            modifier = Modifier.clickable { graph.pendingSimilar.value = track },
+            modifier = Modifier.clickable { graph.pendingSearch.value = SearchRequest.forTrack(track) },
         )
         // Тап по исполнителю — найти его в поиске
         Text(
@@ -266,7 +266,7 @@ fun PlayerScreen(onBack: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clickable {
                 val names = track.artistChoices()
-                if (names.size > 1) artistDialog = true else names.firstOrNull()?.let { graph.pendingSearch.value = it }
+                if (names.size > 1) artistDialog = true else names.firstOrNull()?.let { graph.pendingSearch.value = SearchRequest.forArtist(it) }
             },
         )
         state.error?.let { error ->
@@ -357,7 +357,7 @@ fun PlayerScreen(onBack: () -> Unit) {
     }
     }
 
-    if (artistDialog) ArtistSearchDialog(track, onPick = { artistDialog = false; graph.pendingSearch.value = it }, onDismiss = { artistDialog = false })
+    if (artistDialog) ArtistSearchDialog(track, onPick = { artistDialog = false; graph.pendingSearch.value = SearchRequest.forArtist(it) }, onDismiss = { artistDialog = false })
     if (sourceDialog) {
         AlertDialog(
             onDismissRequest = { sourceDialog = false },

@@ -6,6 +6,16 @@ enum class SearchCategory(val label: String) {
     TRACKS("Треки"), ARTISTS("Авторы"), ALBUMS("Альбомы"), PLAYLISTS("Плейлисты"),
 }
 
+data class SearchRequest(val query: String, val category: SearchCategory) {
+    companion object {
+        fun forTrack(track: com.musichub.data.model.Track) = SearchRequest(
+            listOf(track.title, track.artists).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" "),
+            SearchCategory.TRACKS,
+        )
+        fun forArtist(name: String) = SearchRequest(name.trim(), SearchCategory.ARTISTS)
+    }
+}
+
 enum class CollectionKind { ALBUM, PLAYLIST }
 
 data class ArtistSearchResult(

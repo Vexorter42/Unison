@@ -19,6 +19,7 @@ import com.musichub.playback.EqualizerController
 import com.musichub.playback.PlaybackEngine
 import com.musichub.search.SearchHistory
 import com.musichub.search.SearchRepository
+import com.musichub.search.SearchRequest
 import com.musichub.soundcloud.SoundCloudApi
 import com.musichub.transfer.TransferRepository
 import com.musichub.cloud.UnisonAccountSync
@@ -76,7 +77,7 @@ class AppGraph(app: Application) {
     val pendingLink = MutableStateFlow<LinkTarget?>(null)
 
     /** Запрос, который надо открыть в поиске (тап по исполнителю). */
-    val pendingSearch = MutableStateFlow<String?>(null)
+    val pendingSearch = MutableStateFlow<SearchRequest?>(null)
 
     /** Трек, для которого надо показать экран похожих (тап по названию). */
     val pendingSimilar = MutableStateFlow<Track?>(null)

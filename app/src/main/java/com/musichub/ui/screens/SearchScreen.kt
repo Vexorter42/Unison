@@ -93,7 +93,7 @@ class SearchViewModel : ViewModel() {
 }
 
 @Composable
-fun SearchScreen(initialQuery: String = "", onBack: () -> Unit, nav: NavController, vm: SearchViewModel = viewModel()) {
+fun SearchScreen(initialQuery: String = "", initialCategory: SearchCategory = SearchCategory.TRACKS, onBack: () -> Unit, nav: NavController, vm: SearchViewModel = viewModel()) {
     val graph = App.graph
     val query by vm.query.collectAsStateWithLifecycle()
     val category by vm.category.collectAsStateWithLifecycle()
@@ -105,7 +105,10 @@ fun SearchScreen(initialQuery: String = "", onBack: () -> Unit, nav: NavControll
     val keyboard = LocalSoftwareKeyboardController.current
     // Предзаполненный запрос (тап по исполнителю) — сразу ищем, клавиатуру не открываем
     LaunchedEffect(Unit) {
-        if (initialQuery.isNotBlank() && vm.query.value.isBlank()) vm.query.value = initialQuery
+        if (initialQuery.isNotBlank() && vm.query.value.isBlank()) {
+            vm.category.value = initialCategory
+            vm.query.value = initialQuery
+        }
         if (vm.query.value.isEmpty()) focus.requestFocus()
     }
 

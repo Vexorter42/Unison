@@ -88,6 +88,7 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.kyant.backdrop.Backdrop
 import com.musichub.App
+import com.musichub.search.SearchRequest
 import com.musichub.data.model.Source
 import com.musichub.data.model.Track
 import com.musichub.search.artistChoices
@@ -238,7 +239,7 @@ fun TrackRow(
                         DropdownMenuItem(text = { Text("Искать исполнителя") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, onClick = {
                             menu = false
                             val names = track.artistChoices()
-                            if (names.size > 1) artistDialog = true else names.firstOrNull()?.let { App.graph.pendingSearch.value = it }
+                            if (names.size > 1) artistDialog = true else names.firstOrNull()?.let { App.graph.pendingSearch.value = SearchRequest.forArtist(it) }
                         })
                         DropdownMenuItem(text = { Text("Радио по треку") }, leadingIcon = { Icon(Icons.Rounded.Radio, null) }, onClick = { menu = false; engine.startRadio(track) })
                         HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
@@ -264,7 +265,7 @@ fun TrackRow(
         },
     )
     if (addDialog) AddToPlaylistDialog(listOf(track), defaultName = "", onDismiss = { addDialog = false })
-    if (artistDialog) ArtistSearchDialog(track, onPick = { artistDialog = false; App.graph.pendingSearch.value = it }, onDismiss = { artistDialog = false })
+    if (artistDialog) ArtistSearchDialog(track, onPick = { artistDialog = false; App.graph.pendingSearch.value = SearchRequest.forArtist(it) }, onDismiss = { artistDialog = false })
 }
 
 /** Выбор своего плейлиста (или создание нового) для добавления треков. */

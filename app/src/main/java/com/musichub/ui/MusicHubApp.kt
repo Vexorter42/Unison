@@ -36,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.musichub.App
+import com.musichub.search.SearchCategory
 import com.musichub.ui.icons.UnisonIcons
 import com.musichub.ui.liquid.AmbientBackground
 import com.musichub.ui.liquid.LiquidNavBar
@@ -86,12 +87,12 @@ fun MusicHubApp() {
             nav.openTracks(it.kind, it.arg, it.title)
         }
     }
-    // Тап по исполнителю — поиск, тап по названию — похожие треки
+    // Поиск сохраняет категорию, выбранную при нажатии на трек или исполнителя.
     val pendingSearch by graph.pendingSearch.collectAsStateWithLifecycle()
     LaunchedEffect(pendingSearch) {
         pendingSearch?.let {
             graph.pendingSearch.value = null
-            nav.navigate("search?q=${Uri.encode(it)}")
+            nav.navigate("search?q=${Uri.encode(it.query)}&category=${it.category.name}")
         }
     }
     val pendingSimilar by graph.pendingSimilar.collectAsStateWithLifecycle()
@@ -131,10 +132,14 @@ fun MusicHubApp() {
                 ) {
                     composable("home") { HomeScreen(nav) }
                     composable(
-                        "search?q={q}",
-                        arguments = listOf(navArgument("q") { defaultValue = "" }),
+                        "search?q={q}&category={category}",
+                        arguments = listOf(
+                            navArgument("q") { defaultValue = "" },
+                            navArgument("category") { defaultValue = SearchCategory.TRACKS.name },
+                        ),
                     ) { e ->
-                        SearchScreen(initialQuery = e.arguments?.getString("q").orEmpty(), onBack = { nav.popBackStack() }, nav = nav)
+                        val category = SearchCategory.entries.firstOrNull { it.name == e.arguments?.getString("category") } ?: SearchCategory.TRACKS
+                        SearchScreen(initialQuery = e.arguments?.getString("q").orEmpty(), initialCategory = category, onBack = { nav.popBackStack() }, nav = nav)
                     }
                     composable("similar") { SimilarScreen(onBack = { nav.popBackStack() }) }
                     composable("library") { LibraryScreen(nav) }
