@@ -61,7 +61,7 @@ class AppGraph(app: Application) {
 
     val yandex = YandexApi(router.callFactory, settings)
     internal val vkTokenVault = com.musichub.vk.VkTokenVault()
-    val vk = VkApi(router.callFactory, settings) { vkTokenVault.decrypt(it) }
+    val vk = VkApi(router.vkCallFactory, settings) { vkTokenVault.decrypt(it) }
     val youtube = YouTubeApi()
     val soundcloud = SoundCloudApi()
     val ytMusic = YtMusicApi(router.callFactory) { settings.current.ytCookie }

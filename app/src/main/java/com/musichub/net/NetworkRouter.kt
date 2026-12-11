@@ -109,6 +109,14 @@ class NetworkRouter(
     /** Отдаёт каждому запросу клиента по его домену. Используется везде: API, плеер, картинки. */
     val callFactory = Call.Factory { request -> clientFor(request.url.host).newCall(request) }
 
+    @Volatile private var vkClientCache: Pair<OkHttpClient, OkHttpClient>? = null
+    val vkCallFactory = Call.Factory { request ->
+        val selected = clientFor(request.url.host)
+        val safe = vkClientCache?.takeIf { it.first === selected }?.second
+            ?: com.musichub.vk.vkSafeClient(selected).also { vkClientCache = selected to it }
+        safe.newCall(request)
+    }
+
     @Volatile private var proxyCache: Pair<String, OkHttpClient>? = null
     @Volatile private var directCache: Pair<Network, OkHttpClient>? = null
 

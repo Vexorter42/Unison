@@ -53,7 +53,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun VkModernLogin(onDone: () -> Unit, onBack: () -> Unit) {
     val graph = App.graph
-    val auth = remember { VkModernAuth(graph.router.callFactory, BuildConfig.VK_TEST_CLIENT_SECRET) }
+    val auth = remember { VkModernAuth(graph.router.vkCallFactory, BuildConfig.VK_TEST_CLIENT_SECRET) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var login by remember { mutableStateOf("") }
