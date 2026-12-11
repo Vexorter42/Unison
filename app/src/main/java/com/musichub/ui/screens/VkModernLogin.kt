@@ -98,7 +98,7 @@ internal fun VkModernLogin(onDone: () -> Unit, onBack: () -> Unit) {
                     check(id == session.userId) { "ВК вернул другой аккаунт" }
                     val encrypted = graph.vkTokenVault.encrypt(session.token)
                     // This isolated build must prove VK playback, not a fallback from another service.
-                    graph.settings.update { it.copy(vkToken = encrypted, vkUserId = id, vkName = name, vkModern = true, fallbackToOthers = false) }
+                    graph.settings.update { it.copy(vkToken = encrypted, vkUserId = id, vkName = name, vkModern = true) }
                     onDone()
                 }
             } catch (e: VkModernBrowserChallenge) {
@@ -154,7 +154,7 @@ internal fun VkModernLogin(onDone: () -> Unit, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Вход ВК — тест")
+        Text("Вход ВК")
         Text("Это неофициальный вход. Логин, пароль и код вводятся в Unison и отправляются непосредственно VK; пароль не сохраняется.")
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (pending == null) OutlinedTextField(login, { login = it }, label = { Text("Телефон или почта") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())

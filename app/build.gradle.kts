@@ -29,7 +29,7 @@ android {
         versionName = "0.5.6"
         // Откуда приложение берёт OTA-обновления (GitHub Releases)
         buildConfigField("String", "UPDATE_REPO", "\"Vexorter42/Unison\"")
-        buildConfigField("String", "VK_TEST_CLIENT_SECRET", "\"\"")
+        buildConfigField("String", "VK_TEST_CLIENT_SECRET", "\"$vkTestClientSecret\"")
     }
 
     signingConfigs {

@@ -134,7 +134,7 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
         status?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
         if (isVk) {
             Text(
-                "Вход идёт от имени клиента Kate Mobile — иначе VK не отдаёт музыку. Это неофициальный способ.",
+                "Для доступа к музыке используется неофициальный вход ВК.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -156,7 +156,7 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
         if (isVk) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
                 if (BuildConfig.VK_TEST_CLIENT_SECRET.isNotBlank()) {
-                    Button(onClick = { modernVk = true }, enabled = !busy) { Text("Вход ВК — тест без Kate") }
+                    Button(onClick = { modernVk = true }, enabled = !busy) { Text("Войти в ВК") }
                     Text("Неофициальный вход: логин и пароль вводятся в Unison и отправляются ВК.", style = MaterialTheme.typography.bodySmall)
                 }
                 Button(onClick = { openVkLogin() }, enabled = !busy) { Text("Открыть вход ВКонтакте") }
