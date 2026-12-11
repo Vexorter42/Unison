@@ -25,34 +25,49 @@ class SearchRepository(
         when (category) {
             SearchCategory.TRACKS -> searchTracks(query, s, onPartial)
             SearchCategory.ARTISTS -> {
-                val ya = async { runCatching { yandex.searchArtists(query) } }
-                val yt = async { if (s.searchYoutube) runCatching { youtube.searchArtists(query) } else Result.success(emptyList()) }
-                val results = listOf("Яндекс" to ya.await(), "YouTube" to yt.await())
+                val sources: List<Pair<String, suspend () -> List<ArtistSearchResult>>> = listOf(
+                    "Яндекс" to { yandex.searchArtists(query) },
+                    "YouTube" to { if (s.searchYoutube) youtube.searchArtists(query) else emptyList() },
+                )
+                searchSources(sources, onPartial) { results ->
                 SearchResult(
                     artists = SearchRelevance.rank(query, results.flatMap { it.second.getOrDefault(emptyList()) }.distinctBy { "${it.source}:${it.id}" }) { it.name },
                     errors = results.mapNotNull { (name, r) -> r.exceptionOrNull()?.let { "$name: ${it.message}" } },
                 )
+                }
             }
             SearchCategory.ALBUMS -> {
-                val ya = async { runCatching { yandex.searchAlbums(query) } }
-                val yt = async { if (s.searchYoutube) runCatching { youtube.searchAlbums(query) } else Result.success(emptyList()) }
-                val results = listOf("Яндекс" to ya.await(), "YouTube" to yt.await())
+                val sources: List<Pair<String, suspend () -> List<CollectionSearchResult>>> = listOf(
+                    "Яндекс" to { yandex.searchAlbums(query) },
+                    "YouTube" to { if (s.searchYoutube) youtube.searchAlbums(query) else emptyList() },
+                )
+                searchSources(sources, onPartial) { results ->
                 SearchResult(
                     albums = results.flatMap { it.second.getOrDefault(emptyList()) }.distinctBy { "${it.source}:${it.id}" },
                     errors = results.mapNotNull { (name, r) -> r.exceptionOrNull()?.let { "$name: ${it.message}" } },
                 )
+                }
             }
             SearchCategory.PLAYLISTS -> {
-                val ya = async { runCatching { yandex.searchPlaylists(query) } }
-                val yt = async { if (s.searchYoutube) runCatching { youtube.searchPlaylists(query) } else Result.success(emptyList()) }
-                val results = listOf("Яндекс" to ya.await(), "YouTube" to yt.await())
+                val sources: List<Pair<String, suspend () -> List<CollectionSearchResult>>> = listOf(
+                    "Яндекс" to { yandex.searchPlaylists(query) },
+                    "YouTube" to { if (s.searchYoutube) youtube.searchPlaylists(query) else emptyList() },
+                )
+                searchSources(sources, onPartial) { results ->
                 SearchResult(
                     playlists = results.flatMap { it.second.getOrDefault(emptyList()) }.distinctBy { "${it.source}:${it.id}" },
                     errors = results.mapNotNull { (name, r) -> r.exceptionOrNull()?.let { "$name: ${it.message}" } },
                 )
+                }
             }
         }
     }
+
+    private suspend fun <T> searchSources(
+        sources: List<Pair<String, suspend () -> T>>,
+        onPartial: (SearchResult) -> Unit,
+        combine: (List<Pair<String, Result<T>>>) -> SearchResult,
+    ): SearchResult = combine(collectSearchSources(sources) { onPartial(combine(it)) })
 
     private suspend fun searchTracks(query: String, s: com.musichub.data.AppSettings, onPartial: (SearchResult) -> Unit): SearchResult {
         fun combine(all: List<Pair<String, Result<List<Track>>>>): SearchResult {
