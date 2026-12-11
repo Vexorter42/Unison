@@ -85,8 +85,10 @@ class SearchViewModel : ViewModel() {
                     ui.value = Ui()
                     return@collectLatest
                 }
-                ui.value = ui.value.copy(loading = true)
-                ui.value = Ui(loading = false, result = App.graph.search.search(q, c))
+                ui.value = Ui(loading = true)
+                ui.value = Ui(loading = false, result = App.graph.search.search(q, c) { partial ->
+                    ui.value = Ui(loading = true, result = partial)
+                })
             }
         }
     }
