@@ -55,6 +55,7 @@ import androidx.core.net.toUri
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.musichub.App
+import com.musichub.BuildConfig
 import com.musichub.data.YtMusicSession
 import com.musichub.vk.VkApi
 import com.musichub.vk.VkBrowserActivity
@@ -79,6 +80,12 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
     var pageProgress by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     var vkAutoOpened by rememberSaveable { mutableStateOf(false) }
+    var modernVk by remember { mutableStateOf(false) }
+
+    if (isVk && modernVk) {
+        VkModernLogin(onDone = onDone, onBack = { modernVk = false })
+        return
+    }
 
     fun finish(token: String) {
         if (busy || token.isBlank()) return
@@ -92,7 +99,7 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
                     graph.settings.update { it.copy(ytCookie = token, ytAccountName = name) }
                 } else if (isVk) {
                     val (id, name) = graph.vk.profile(token)
-                    graph.settings.update { it.copy(vkToken = token, vkUserId = id, vkName = name) }
+                    graph.settings.update { it.copy(vkToken = token, vkUserId = id, vkName = name, vkModern = false) }
                 } else {
                     val (uid, login) = graph.yandex.account(token)
                     graph.settings.update { it.copy(yandexToken = token, yandexUid = uid, yandexLogin = login) }
@@ -111,7 +118,7 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
     }
     fun openVkLogin() = vkLoginLauncher.launch(Intent(context, VkBrowserActivity::class.java))
     LaunchedEffect(isVk) {
-        if (isVk && !vkAutoOpened) {
+        if (isVk && !vkAutoOpened && BuildConfig.VK_TEST_CLIENT_SECRET.isBlank()) {
             vkAutoOpened = true
             openVkLogin()
         }
@@ -148,6 +155,10 @@ fun LoginScreen(service: String, onDone: () -> Unit) {
         }
         if (isVk) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
+                if (BuildConfig.VK_TEST_CLIENT_SECRET.isNotBlank()) {
+                    Button(onClick = { modernVk = true }, enabled = !busy) { Text("Вход ВК — тест без Kate") }
+                    Text("Неофициальный вход: логин и пароль вводятся в Unison и отправляются ВК.", style = MaterialTheme.typography.bodySmall)
+                }
                 Button(onClick = { openVkLogin() }, enabled = !busy) { Text("Открыть вход ВКонтакте") }
                 Text("Страница входа откроется в отдельном окне.", style = MaterialTheme.typography.bodySmall)
             }

@@ -154,7 +154,7 @@ fun SettingsScreen(nav: NavController) {
                 onLogin = { nav.navigate("login/vk") },
                 onLogout = {
                     CookieManager.getInstance().removeAllCookies(null)
-                    update { it.copy(vkToken = null, vkUserId = null, vkName = null) }
+                    update { it.copy(vkToken = null, vkUserId = null, vkName = null, vkModern = false) }
                 },
             )
         }

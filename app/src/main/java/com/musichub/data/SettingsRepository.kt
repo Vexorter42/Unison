@@ -32,6 +32,7 @@ data class AppSettings(
     val vkToken: String? = null,
     val vkUserId: Long? = null,
     val vkName: String? = null,
+    val vkModern: Boolean = false,
     val searchYoutube: Boolean = true,
     val searchVk: Boolean = true,
     val searchSoundcloud: Boolean = true,
@@ -96,6 +97,7 @@ class SettingsRepository(private val context: Context) {
         val vkToken = stringPreferencesKey("vk_token")
         val vkUid = longPreferencesKey("vk_uid")
         val vkName = stringPreferencesKey("vk_name")
+        val vkModern = booleanPreferencesKey("vk_modern")
         val searchYt = booleanPreferencesKey("search_yt")
         val searchVk = booleanPreferencesKey("search_vk")
         val searchSc = booleanPreferencesKey("search_sc")
@@ -159,6 +161,7 @@ class SettingsRepository(private val context: Context) {
         vkToken = p[Keys.vkToken],
         vkUserId = p[Keys.vkUid],
         vkName = p[Keys.vkName],
+        vkModern = p[Keys.vkModern] ?: false,
         searchYoutube = p[Keys.searchYt] ?: true,
         searchVk = p[Keys.searchVk] ?: true,
         searchSoundcloud = p[Keys.searchSc] ?: true,
@@ -201,6 +204,7 @@ class SettingsRepository(private val context: Context) {
         p.putOrRemove(Keys.vkToken, s.vkToken)
         p.putOrRemove(Keys.vkUid, s.vkUserId)
         p.putOrRemove(Keys.vkName, s.vkName)
+        p[Keys.vkModern] = s.vkModern
         p[Keys.searchYt] = s.searchYoutube
         p[Keys.searchVk] = s.searchVk
         p[Keys.searchSc] = s.searchSoundcloud

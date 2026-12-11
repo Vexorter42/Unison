@@ -59,6 +59,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 
 /** Прогресс пачки загрузок: сколько всего, сколько готово и как идёт текущий трек. */
@@ -153,13 +154,17 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
                 .build()
     }
 
+    private fun mediaSourceFactory(): ResolvingMediaSourceFactory = ResolvingMediaSourceFactory(
+        DefaultMediaSourceFactory(
+            SchemeRoutingDataSource.Factory(playbackFactory, DefaultDataSource.Factory(appContext), network),
+            DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
+        ),
+        resolver::resolve,
+        { item -> downloadCache.isCached(item.mediaId, 0, 1) },
+    )
+
     val player: ExoPlayer = ExoPlayer.Builder(context, renderers)
-        .setMediaSourceFactory(
-            DefaultMediaSourceFactory(
-                SchemeRoutingDataSource.Factory(playbackFactory, DefaultDataSource.Factory(context), network),
-                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
-            ),
-        )
+        .setMediaSourceFactory(mediaSourceFactory())
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
             true,
@@ -831,6 +836,9 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
             var ok = false
             try {
                 val bytes = withContext(Dispatchers.IO) {
+                    if (t.source == Source.VK && isHlsStream(resolver.resolve(StreamResolver.uriFor(t)).toString())) {
+                        throw IOException("Скачивание HLS-потоков ВК пока не поддерживается")
+                    }
                     var total = 0L
                     val writer = CacheWriter(downloadFactory.createDataSource(), DataSpec(StreamResolver.uriFor(t)), null) { length, cached, _ ->
                         total = cached
@@ -1024,10 +1032,7 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
             val next = player.getMediaItemAt(nextIndex)
             fadeNextId = next.mediaId
             fadePlayer = ExoPlayer.Builder(appContext)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(
-                    SchemeRoutingDataSource.Factory(playbackFactory, DefaultDataSource.Factory(appContext), network),
-                    DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
-                ))
+                .setMediaSourceFactory(mediaSourceFactory())
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
                 .build().apply {
                     if (player.audioSessionId != 0) setAudioSessionId(player.audioSessionId)

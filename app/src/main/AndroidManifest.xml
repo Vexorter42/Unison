@@ -50,6 +50,7 @@
         </activity>
 
         <activity android:name=".vk.VkBrowserActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".vk.VkChallengeActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".playback.DownloadService"

@@ -5,6 +5,9 @@ import java.util.Properties
 val keystoreProps = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
+val vkTestClientSecret = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}.getProperty("vk.testClientSecret", "").also { require(it.matches(Regex("[A-Za-z0-9]*"))) }
 
 plugins {
     id("com.android.application")
@@ -26,6 +29,7 @@ android {
         versionName = "0.5.6"
         // Откуда приложение берёт OTA-обновления (GitHub Releases)
         buildConfigField("String", "UPDATE_REPO", "\"Vexorter42/Unison\"")
+        buildConfigField("String", "VK_TEST_CLIENT_SECRET", "\"\"")
     }
 
     signingConfigs {
@@ -40,6 +44,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".vknative"
+            buildConfigField("String", "VK_TEST_CLIENT_SECRET", "\"$vkTestClientSecret\"")
+        }
         release {
             isMinifyEnabled = false
             // Все релизы подписаны одним ключом — иначе OTA-обновление не встанет поверх старой версии
