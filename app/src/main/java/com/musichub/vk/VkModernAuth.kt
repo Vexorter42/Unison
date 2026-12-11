@@ -153,7 +153,7 @@ internal class VkModernAuth(private val http: Call.Factory, private val clientSe
         require(login.isNotBlank() && password.isNotEmpty()) { "Введите логин и пароль" }
         val suffix = successToken?.let { "?success_token=" + java.net.URLEncoder.encode(it, "UTF-8") }.orEmpty()
         val response = post("oauth/token$suffix", common() + mapOf(
-            "libverify_support" to "1", "scope" to "all", "sid" to pending.sid, "grant_type" to "phone_confirmation_sid",
+            "libverify_support" to "1", "scope" to "audio,offline", "sid" to pending.sid, "grant_type" to "phone_confirmation_sid",
             "password" to password, "username" to login, "anonymous_token" to pending.anonymousToken,
             "client_secret" to clientSecret, "device_trusted_hash_supported" to "1", "2fa_supported" to "1",
             "supported_ways" to "push,email", "sak_version" to "1.123", "flow_type" to "tg_flow",

@@ -169,6 +169,7 @@ class VkModernAuthTest {
             assertEquals(6, requests.size)
             assertEquals(1, requests.mapNotNull { it.second["device_id"] }.distinct().size)
             assertEquals("verified", requests[4].second["sid"])
+            assertEquals("audio,offline", requests[4].second["scope"])
             assertEquals("test-password", requests[4].second["password"])
         } finally { server.close(); worker.join(1000) }
     }
