@@ -517,6 +517,7 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
      * (учится на пропусках), для остального трек сначала ищется в Яндексе, иначе — похожие с YouTube.
      */
     fun startRadio(track: Track) {
+        playTracks(listOf(track))
         val token = radioSession.next()
         scope.launch {
             val title = "Радио: ${track.title}"
@@ -551,11 +552,13 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
                     _messages.emit("Станция вернула пустой список")
                     return@launch
                 }
+                val keepSeed = seed != null && !personalWave
+                if (keepSeed && !canAttachRadioSeed(seed.key, player.currentMediaItem?.track?.key, player.mediaItemCount, radioSession.isCurrent(token))) return@launch
                 beginRadio(WaveSource.YANDEX, station, title, batch.batchId, personalWave, token)
                 batch.tracks.forEach { waveBatches[it.key] = batch.batchId }
                 launch { graph.yandex.waveFeedback("radioStarted", batch.batchId, station = station) }
                 val tracks = listOfNotNull(seed) + batch.tracks.filter { it.key != seed?.key }
-                setRadioQueue(tracks)
+                setRadioQueue(tracks, keepSeed)
                 if (personalWave && station == YandexApi.WAVE) scheduleMix(batch.tracks, token)
             } catch (e: Exception) {
                 _messages.emit("Не удалось запустить радио: ${e.message}")
@@ -573,8 +576,10 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
                 _messages.emit("Не нашёл похожих треков для радио")
                 return
             }
+            val keepSeed = !personalWave
+            if (keepSeed && !canAttachRadioSeed(seed.key, player.currentMediaItem?.track?.key, player.mediaItemCount, radioSession.isCurrent(token))) return
             beginRadio(WaveSource.YOUTUBE, station = null, title = title, batchId = null, personalWave = personalWave, token = token)
-            setRadioQueue(listOf(seed) + related.filter { it.key != seed.key }.distinctBy { it.key })
+            setRadioQueue(listOf(seed) + related.filter { it.key != seed.key }.distinctBy { it.key }, keepSeed)
         } catch (e: Exception) {
             _messages.emit("Не удалось запустить радио: ${e.message}")
         }
@@ -623,12 +628,18 @@ class PlaybackEngine(context: Context, private val graph: AppGraph) {
         waveCounter = 0
     }
 
-    private fun setRadioQueue(tracks: List<Track>) {
+    private fun setRadioQueue(tracks: List<Track>, keepSeed: Boolean = false) {
+        val seedEnded = keepSeed && player.playbackState == Player.STATE_ENDED && player.playWhenReady
         player.shuffleModeEnabled = false
         player.repeatMode = Player.REPEAT_MODE_OFF
-        player.setMediaItems(tracks.map(::toMediaItem))
-        player.prepare()
-        player.play()
+        if (keepSeed) {
+            player.addMediaItems(tracks.drop(1).map(::toMediaItem))
+            if (seedEnded && tracks.size > 1) { player.seekToNextMediaItem(); player.prepare(); player.play() }
+        } else {
+            player.setMediaItems(tracks.map(::toMediaItem))
+            player.prepare()
+            player.play()
+        }
         publish()
     }
 
