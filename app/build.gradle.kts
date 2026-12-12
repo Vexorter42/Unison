@@ -1,9 +1,11 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
-// Ключ подписи релизов лежит вне репозитория; путь и пароли — в keystore.properties (в .gitignore)
+// Signing configuration stays outside the repository and can be shared by separate worktrees.
+val signingPropertiesFile = System.getenv("UNISON_SIGNING_CONFIG")?.let(::file)
+    ?: rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
-    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    signingPropertiesFile.takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 val vkTestClientSecret = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
@@ -25,8 +27,8 @@ android {
         applicationId = "com.musichub"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "0.5.6"
+        versionCode = 28
+        versionName = "0.5.7"
         // Откуда приложение берёт OTA-обновления (GitHub Releases)
         buildConfigField("String", "UPDATE_REPO", "\"Vexorter42/Unison\"")
         buildConfigField("String", "VK_TEST_CLIENT_SECRET", "\"$vkTestClientSecret\"")
@@ -51,7 +53,7 @@ android {
         release {
             isMinifyEnabled = false
             // Все релизы подписаны одним ключом — иначе OTA-обновление не встанет поверх старой версии
-            signingConfig = if (keystoreProps.isNotEmpty()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            signingConfig = if (keystoreProps.isNotEmpty()) signingConfigs.getByName("release") else null
         }
     }
 
@@ -71,6 +73,13 @@ android {
         resources {
             excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.md", "/META-INF/versions/9/OSGI-INF/MANIFEST.MF")
         }
+    }
+}
+
+tasks.matching { it.name == "packageRelease" }.configureEach {
+    doFirst {
+        check(keystoreProps.isNotEmpty()) { "Для релиза требуется конфигурация ключа подписи" }
+        check(vkTestClientSecret.isNotBlank()) { "Для релиза не настроен параметр клиента ВК" }
     }
 }
 
