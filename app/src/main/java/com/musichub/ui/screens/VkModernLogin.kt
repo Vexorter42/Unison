@@ -97,7 +97,6 @@ internal fun VkModernLogin(onDone: () -> Unit, onBack: () -> Unit) {
                     val (id, name) = graph.vk.profile(session.token, modern = true)
                     check(id == session.userId) { "ВК вернул другой аккаунт" }
                     val encrypted = graph.vkTokenVault.encrypt(session.token)
-                    // This isolated build must prove VK playback, not a fallback from another service.
                     graph.settings.update { it.copy(vkToken = encrypted, vkUserId = id, vkName = name, vkModern = true) }
                     onDone()
                 }

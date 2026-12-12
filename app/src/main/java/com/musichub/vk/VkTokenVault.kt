@@ -9,7 +9,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Experimental VK session tokens are encrypted with an Android Keystore key. */
+/** New VK session tokens are encrypted with an Android Keystore key. */
 internal class VkTokenVault {
     private val store: KeyStore get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     private fun key(): SecretKey {
